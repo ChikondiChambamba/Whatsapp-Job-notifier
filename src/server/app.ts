@@ -350,6 +350,11 @@ export function createApp(deps: AppDeps): express.Express {
     }),
   );
 
+  app.delete('/api/settings/email', (_request, response) => {
+    settings.clearEmailSettings();
+    response.json({ configured: false });
+  });
+
   app.post(
     '/api/settings/email/test',
     route(async (_request, response) => {

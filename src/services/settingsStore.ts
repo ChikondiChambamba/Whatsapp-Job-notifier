@@ -73,6 +73,7 @@ interface ProfileRow {
 const EMAIL_KEY = 'email';
 const AI_KEY = 'ai';
 const WHATSAPP_ALERTS_KEY = 'whatsapp_alerts';
+const LINKED_ACCOUNT_KEY = 'linked_account';
 
 /**
  * User-editable configuration: alert email settings, watched sources and
@@ -199,6 +200,43 @@ export class SettingsStore {
 
   clearAiSettings(): void {
     this.db.prepare('DELETE FROM settings WHERE key = ?').run(AI_KEY);
+  }
+
+  clearEmailSettings(): void {
+    this.db.prepare('DELETE FROM settings WHERE key = ?').run(EMAIL_KEY);
+  }
+
+  // ---- linked WhatsApp account ----
+
+  /**
+   * Record which WhatsApp account is linked. When a different account links,
+   * everything tied to the old account's chats is cleared: watched groups and
+   * channels, per-alert chat selections and the recent-message buffer.
+   * Alerts, email, WhatsApp-alert and AI settings are kept.
+   * Returns true when that reset happened.
+   */
+  noteLinkedAccount(accountId: string): boolean {
+    const previous = this.getValue<string>(LINKED_ACCOUNT_KEY);
+    if (previous === accountId) {
+      return false;
+    }
+
+    const switched = previous !== null;
+    this.db.transaction(() => {
+      if (switched) {
+        this.db.prepare('DELETE FROM sources').run();
+        this.db.prepare('DELETE FROM recent_messages').run();
+        for (const profile of this.listProfiles()) {
+          if (profile.sources.mode === 'selected') {
+            this.saveProfile({ ...profile, sources: { mode: 'all', jids: [] } });
+          }
+        }
+      }
+      this.setValue(LINKED_ACCOUNT_KEY, accountId);
+    })();
+    this.sourcesCache = null;
+    this.profilesCache = null;
+    return switched;
   }
 
   // ---- sources ----

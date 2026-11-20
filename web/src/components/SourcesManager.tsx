@@ -25,12 +25,19 @@ export function SourcesManager({ connected }: { connected: boolean }) {
   );
 
   const groups = useMemo(() => {
-    const listed = chats.data?.groups ?? [];
+    const listed = (chats.data?.groups ?? []).map((g) => ({ ...g, notMember: false }));
     const listedJids = new Set(listed.map((g) => g.jid));
     // Watched groups this account is no longer in (or while offline).
     const extra = (sources.data ?? [])
       .filter((s) => s.type === 'group' && s.jid && !listedJids.has(s.jid))
-      .map((s) => ({ jid: s.jid as string, name: s.name ?? s.jid ?? '', participants: 0, watched: true }));
+      .map((s) => ({
+        jid: s.jid as string,
+        name: s.name ?? s.jid ?? '',
+        participants: 0,
+        watched: true,
+        // Only meaningful once the account's own groups have loaded.
+        notMember: Boolean(chats.data),
+      }));
     const all = [...listed, ...extra];
     const q = query.trim().toLowerCase();
     return q ? all.filter((g) => g.name.toLowerCase().includes(q)) : all;
@@ -124,6 +131,11 @@ export function SourcesManager({ connected }: { connected: boolean }) {
                   {group.name}
                   {group.participants > 0 && (
                     <span className="muted small"> · {plural(group.participants, 'member')}</span>
+                  )}
+                  {group.notMember && (
+                    <span className="badge warn" style={{ marginLeft: 8 }} title="The linked WhatsApp number is not in this group, so nothing arrives from it. Untick it.">
+                      not in this account
+                    </span>
                   )}
                 </span>
               </label>

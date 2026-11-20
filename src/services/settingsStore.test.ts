@@ -104,4 +104,31 @@ describe('importLegacyEnv', () => {
     expect(result).toEqual({ imported: true, sources: 0, email: false, profile: false });
     expect(store.listProfiles()).toHaveLength(0);
   });
+
+});
+
+describe('SettingsStore account and email resets', () => {
+  it('resets account-specific chats when a different WhatsApp account links', () => {
+    const store = newStore();
+    store.setEmailSettings({ smtpHost: 'smtp.gmail.com', smtpUser: 'u@gmail.com', smtpPass: 'p', to: 'u@gmail.com' });
+    store.addSource({ jid: 'old-group@g.us', name: 'Old group' });
+    store.saveProfile({ ...getTemplate('blank')!.build(), id: 'scoped', sources: { mode: 'selected', jids: ['old-group@g.us'] } });
+
+    expect(store.noteLinkedAccount('111@s.whatsapp.net')).toBe(false);
+    expect(store.noteLinkedAccount('111@s.whatsapp.net')).toBe(false);
+    expect(store.listSources()).toHaveLength(1);
+
+    expect(store.noteLinkedAccount('222@s.whatsapp.net')).toBe(true);
+    expect(store.listSources()).toHaveLength(0);
+    expect(store.getProfile('scoped')?.sources).toEqual({ mode: 'all', jids: [] });
+    expect(store.getEmailSettings()?.to).toBe('u@gmail.com');
+    expect(store.noteLinkedAccount('222@s.whatsapp.net')).toBe(false);
+  });
+
+  it('removes email settings', () => {
+    const store = newStore();
+    store.setEmailSettings({ smtpHost: 'h', smtpUser: 'u', smtpPass: 'p', to: 'a@b.co' });
+    store.clearEmailSettings();
+    expect(store.getEmailSettings()).toBeNull();
+  });
 });

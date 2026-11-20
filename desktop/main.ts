@@ -107,6 +107,7 @@ async function startBot(): Promise<void> {
     stdio: 'pipe',
     env: {
       ...process.env,
+      APP_DESKTOP: '1',
       APP_DATA_DIR: app.getPath('userData'),
       DASHBOARD_PORT: String(port),
       ...(secretKey ? { APP_SECRET_KEY: secretKey } : {}),

@@ -389,6 +389,10 @@ export class WhatsAppClient {
   }
 
   private async handleOpen(sock: WASocket, gapStart: number | null, openedAt: number): Promise<void> {
+    const account = this.status.account?.jid;
+    if (account && this.settings.noteLinkedAccount(jidNormalizedUser(account))) {
+      logger.warn('a different WhatsApp account was linked; watched groups and channels were reset');
+    }
     await this.resolveWatchedChannelLinks(sock);
     await this.nameUnnamedSources(sock);
     await this.subscribeWatchedChannels(sock);

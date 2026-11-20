@@ -98,6 +98,21 @@ export function EmailForm({ onSaved }: { onSaved?: () => void }) {
   };
 
   const configured = current.data?.configured ?? false;
+
+  const remove = async () => {
+    if (!window.confirm('Remove the saved email settings? Alerts that use email will wait until email is set up again.')) {
+      return;
+    }
+    try {
+      await api.del('/api/settings/email');
+      setDraft({ smtpHost: PROVIDERS.gmail!.host, smtpPort: 587, smtpUser: '', smtpPass: '', to: '', fromName: 'WhatsApp Alerts' });
+      setProvider('gmail');
+      current.reload();
+      setMessage({ kind: 'ok', text: 'Email settings removed.' });
+    } catch (err) {
+      setMessage({ kind: 'danger', text: errorText(err) });
+    }
+  };
   const passwordHelp =
     provider === 'gmail' ? (
       <>
@@ -181,13 +196,20 @@ export function EmailForm({ onSaved }: { onSaved?: () => void }) {
 
       {message && <div className={`notice ${message.kind}`}>{message.text}</div>}
 
-      <div className="row">
-        <button className="btn primary" type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button className="btn" type="button" onClick={() => void test()} disabled={!configured || testing}>
-          {testing ? 'Sending…' : 'Send test email'}
-        </button>
+      <div className="spread">
+        <div className="row">
+          <button className="btn primary" type="submit" disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          <button className="btn" type="button" onClick={() => void test()} disabled={!configured || testing}>
+            {testing ? 'Sending…' : 'Send test email'}
+          </button>
+        </div>
+        {configured && (
+          <button className="btn danger small" type="button" onClick={() => void remove()}>
+            Remove email settings
+          </button>
+        )}
       </div>
     </form>
   );

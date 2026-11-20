@@ -18,7 +18,7 @@ import { startServer } from './server/server.js';
 import { bus } from './core/eventBus.js';
 import { onShellMessage, sendToShell } from './desktop/bridge.js';
 import { SecretBox } from './services/secretBox.js';
-import { env } from './config/env.js';
+import { env, isDesktopApp } from './config/env.js';
 
 process.on('uncaughtException', (error) => {
   logger.error({ error }, 'uncaught exception');
@@ -31,7 +31,10 @@ process.on('unhandledRejection', (reason) => {
 const db = openDatabase();
 // The desktop app passes a key protected by the operating system.
 const settings = new SettingsStore(db, SecretBox.fromBase64(process.env.APP_SECRET_KEY));
-importLegacyEnv(settings);
+// The one-time .env import is for the original command-line setup only.
+if (!isDesktopApp) {
+  importLegacyEnv(settings);
+}
 const encrypted = settings.encryptStoredSecrets();
 if (encrypted > 0) {
   logger.info({ count: encrypted }, 'saved secrets encrypted');

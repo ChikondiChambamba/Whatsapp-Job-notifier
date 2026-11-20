@@ -1,5 +1,12 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import { z } from 'zod';
+
+/** Set by the desktop app. Installed copies never read a developer's .env. */
+export const isDesktopApp = process.env.APP_DESKTOP === '1';
+
+if (!isDesktopApp) {
+  dotenv.config({ quiet: true });
+}
 
 const list = z
   .string()
