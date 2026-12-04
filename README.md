@@ -238,7 +238,7 @@ Your email password and API key are stored encrypted, and the app's web page nev
 ## Troubleshooting
 
 **The QR code does not appear or keeps saying "Starting…"**
-Check the internet connection. If it persists, quit from the tray and start the app again. Logs are in `%APPDATA%\WhatsApp Alerts\logs\bot.log`.
+Check the internet connection. If it persists, quit from the tray and start the app again. Logs are in `%APPDATA%\WhatsApp Alerts\logs\bot.log`: look for `whatsapp connection closed` lines and their `statusCode`. Code 405 means WhatsApp rejected the app's WhatsApp Web version. The app looks up the current version automatically, so this only persists if the computer cannot reach web.whatsapp.com or GitHub.
 
 **"WhatsApp is not connected" banner**
 The app reconnects by itself, waiting up to a minute between tries. If the banner says the device was unlinked, scan the new code in **Settings**.
@@ -515,7 +515,7 @@ After that, those `.env` values are ignored. Back up `data/` first if you might 
 
 ## Known limitations
 
-- **Unofficial client:** WhatsApp protocol changes can break the connection until Baileys is updated, and numbers can be suspended.
+- **Unofficial client:** WhatsApp protocol changes can break the connection until Baileys is updated, and numbers can be suspended. WhatsApp also rejects outdated WhatsApp Web versions (close code 405), so the app looks up the current version before each connection and falls back to the last one that worked.
 - **Group catch-up** depends on what WhatsApp re-delivers to a linked device; it is not guaranteed.
 - **Channel catch-up** relies on a WhatsApp request that is not officially documented; if WhatsApp does not answer it, missed channel posts are not recovered (the logs show `strategy: "none"`).
 - **"Message yourself" alerts** usually do not make the phone ring.
