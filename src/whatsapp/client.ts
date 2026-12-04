@@ -20,6 +20,7 @@ import type { OutboxStore } from '../services/outboxStore.js';
 import type { SettingsStore } from '../services/settingsStore.js';
 import { ChannelResolver } from './channelResolver.js';
 import { fetchNewsletterMessagesSince } from './newsletterMessages.js';
+import { WaVersionResolver } from './waVersion.js';
 
 const MAX_BACKOFF_MS = 60_000;
 const INITIAL_BACKOFF_MS = 1_000;
@@ -63,7 +64,11 @@ export interface WhatsAppClientDeps {
   outboxStore: OutboxStore;
   outboxSender: Pick<OutboxSender, 'drain'>;
   resolver?: ChannelResolver;
+  versionResolver?: WaVersionResolver;
 }
+
+/** WhatsApp's close code for "this client version is no longer accepted". */
+const CLIENT_OUTDATED = 405;
 
 export class WhatsAppClient {
   private backoffMs = INITIAL_BACKOFF_MS;
@@ -76,6 +81,8 @@ export class WhatsAppClient {
   private readonly outboxStore: OutboxStore;
   private readonly outboxSender: Pick<OutboxSender, 'drain'>;
   private readonly resolver: ChannelResolver;
+  private readonly versionResolver: WaVersionResolver;
+  private refreshVersion = false;
   private sock: WASocket | null = null;
   private status: WhatsAppStatus = {
     state: 'starting',
@@ -92,6 +99,12 @@ export class WhatsAppClient {
     this.outboxStore = deps.outboxStore;
     this.outboxSender = deps.outboxSender;
     this.resolver = deps.resolver ?? new ChannelResolver();
+    this.versionResolver =
+      deps.versionResolver ??
+      new WaVersionResolver({
+        get: () => this.settings.getValue<[number, number, number]>('wa_web_version'),
+        set: (version) => this.settings.setValue('wa_web_version', version),
+      });
   }
 
   getStatus(): WhatsAppStatus {
@@ -209,10 +222,13 @@ export class WhatsAppClient {
 
   async start(): Promise<void> {
     const { state, saveCreds } = await useMultiFileAuthState(paths.authSession);
+    const version = await this.versionResolver.resolve(this.refreshVersion);
+    this.refreshVersion = false;
     const sock = makeWASocket({
       auth: state,
       printQRInTerminal: false,
       getMessage: async () => undefined,
+      ...(version ? { version } : {}),
     });
     this.sock = sock;
     if (this.status.state !== 'logged_out') {
@@ -269,7 +285,16 @@ export class WhatsAppClient {
         this.stopHeartbeat();
         this.stateStore.setNumber('last_online_at', Date.now());
         bus.emit('connection.state', 'close');
-        const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
+        const error = lastDisconnect?.error as Boom | undefined;
+        const statusCode = error?.output?.statusCode;
+        logger.warn(
+          { statusCode, reason: error?.message, data: error?.data as unknown },
+          'whatsapp connection closed',
+        );
+        if (statusCode === CLIENT_OUTDATED) {
+          // Look the current WhatsApp Web version up again before retrying.
+          this.refreshVersion = true;
+        }
 
         if (statusCode === DisconnectReason.loggedOut) {
           logger.error('whatsapp session logged out');

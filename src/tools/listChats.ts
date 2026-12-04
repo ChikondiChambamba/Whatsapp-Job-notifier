@@ -5,13 +5,19 @@ import { paths } from '../config/paths.js';
 import { importLegacyEnv } from '../services/legacyImport.js';
 import { SettingsStore } from '../services/settingsStore.js';
 import { ChannelResolver } from '../whatsapp/channelResolver.js';
+import { WaVersionResolver } from '../whatsapp/waVersion.js';
 
 const resolver = new ChannelResolver();
 const settings = new SettingsStore();
 importLegacyEnv(settings);
 
 const { state, saveCreds } = await useMultiFileAuthState(paths.authSession);
+const version = await new WaVersionResolver({
+  get: () => settings.getValue<[number, number, number]>('wa_web_version'),
+  set: (value) => settings.setValue('wa_web_version', value),
+}).resolve();
 const sock = makeWASocket({
+  ...(version ? { version } : {}),
   auth: state,
   printQRInTerminal: false,
   getMessage: async () => undefined,
