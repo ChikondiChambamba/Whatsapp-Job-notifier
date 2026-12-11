@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
@@ -42,6 +42,10 @@ function readFlag(name: string): boolean {
 
 function writeFlag(name: string): void {
   writeFileSync(userDataPath(name), new Date().toISOString());
+}
+
+function clearFlag(name: string): void {
+  rmSync(userDataPath(name), { force: true });
 }
 
 /**
@@ -248,12 +252,41 @@ function openExternal(url: string): void {
 
 // ---------------------------------------------------------------- tray
 
+const LOGIN_OFF_FLAG = 'start-at-login-off';
+
+/**
+ * Only an installed copy may register itself to start at sign-in. A copy run
+ * from a build folder (release/win-unpacked) must not: Windows would keep
+ * launching it at every sign-in, and it would lock the files the next build
+ * needs to replace.
+ */
+function canStartAtLogin(): boolean {
+  return app.isPackaged && !/[\\/]win-unpacked[\\/]/i.test(process.execPath);
+}
+
+/** The user's choice; on unless they turned it off in the tray menu. */
 function startsAtLogin(): boolean {
-  return app.getLoginItemSettings({ args: [START_HIDDEN_FLAG] }).openAtLogin;
+  return canStartAtLogin() && !readFlag(LOGIN_OFF_FLAG);
 }
 
 function setStartAtLogin(enabled: boolean): void {
-  app.setLoginItemSettings({ openAtLogin: enabled, args: [START_HIDDEN_FLAG] });
+  if (enabled) {
+    clearFlag(LOGIN_OFF_FLAG);
+  } else {
+    writeFlag(LOGIN_OFF_FLAG);
+  }
+  applyStartAtLogin();
+}
+
+/**
+ * Write the sign-in entry for this copy. Run on every start of an installed
+ * copy, so the entry always points at it, replacing any stale entry left by
+ * a copy run from somewhere else (the entry's name is shared).
+ */
+function applyStartAtLogin(): void {
+  if (canStartAtLogin()) {
+    app.setLoginItemSettings({ openAtLogin: startsAtLogin(), args: [START_HIDDEN_FLAG] });
+  }
 }
 
 function buildTrayMenu(): Menu {
@@ -261,8 +294,9 @@ function buildTrayMenu(): Menu {
     { label: `Open ${APP_NAME}`, click: () => showWindow() },
     { type: 'separator' },
     {
-      label: 'Start when I sign in',
+      label: canStartAtLogin() ? 'Start when I sign in' : 'Start when I sign in (installed app only)',
       type: 'checkbox',
+      enabled: canStartAtLogin(),
       checked: startsAtLogin(),
       click: (item) => {
         setStartAtLogin(item.checked);
@@ -337,14 +371,9 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.whatsappalerts.app');
     mkdirSync(app.getPath('userData'), { recursive: true });
 
-    // Alerts are only useful if the app is running, so start at sign-in by
-    // default the first time. The tray menu turns it off.
-    if (!readFlag('first-run-done')) {
-      if (app.isPackaged) {
-        setStartAtLogin(true);
-      }
-      writeFlag('first-run-done');
-    }
+    // Alerts are only useful while the app runs, so installed copies start at
+    // sign-in unless the user turned that off in the tray menu.
+    applyStartAtLogin();
 
     createTray();
     createWindow(!process.argv.includes(START_HIDDEN_FLAG));
