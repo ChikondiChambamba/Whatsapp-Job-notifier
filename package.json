@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-job-notifier",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "productName": "WhatsApp Alerts",
   "description": "Get alerts when WhatsApp groups and channels post what you are looking for.",
   "main": "desktop-dist/desktop/main.js",

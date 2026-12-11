@@ -1,4 +1,5 @@
 import type { IncomingMessage } from '../interfaces/payload.js';
+import { REPOST_WINDOW_MS, isRepost, repostKey } from '../profiles/reposts.js';
 import { RuleEngine } from '../profiles/ruleEngine.js';
 import { logger } from '../services/logger.js';
 import type { OutboxSender } from '../services/outboxSender.js';
@@ -56,6 +57,7 @@ export class MessagePipeline {
 
     const profiles = settings.profilesForSource(message.sourceJid);
     const alerts: QueueAlertInput[] = [];
+    const key = repostKey(message.rawText);
 
     for (const profile of profiles) {
       const result = this.engine.score(profile, message.rawText);
@@ -85,6 +87,22 @@ export class MessagePipeline {
         'message scored',
       );
 
+      if (
+        result.matched &&
+        profile.skipReposts &&
+        key &&
+        isRepost(
+          message.rawText,
+          outboxStore.recentTextsWithKey(profile.id, key, message.timestamp.getTime() - REPOST_WINDOW_MS),
+        )
+      ) {
+        logger.info(
+          { messageId: message.messageId, profileId: profile.id, sourceName: message.sourceName },
+          'repost of an earlier alert skipped',
+        );
+        continue;
+      }
+
       if (result.matched) {
         alerts.push({
           messageId: message.messageId,
@@ -99,6 +117,7 @@ export class MessagePipeline {
           matchedCategories,
           origin: message.origin,
           statsEventId: eventId,
+          repostKey: key,
           status: profile.ai.enabled && this.deps.aiReady?.() ? 'review' : 'pending',
         });
       }

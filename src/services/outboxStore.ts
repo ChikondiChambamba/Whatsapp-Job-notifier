@@ -31,6 +31,8 @@ export interface QueueAlertInput {
   statsEventId?: number;
   /** 'review' when an AI check must run before sending. */
   status?: 'pending' | 'review';
+  /** Normalised title, used to recognise later reposts. */
+  repostKey?: string | null;
 }
 
 export interface OutboxRow {
@@ -137,9 +139,10 @@ export class OutboxStore {
             origin,
             status,
             created_at,
-            stats_event_id
+            stats_event_id,
+            repost_key
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
       )
       .run(
@@ -157,6 +160,7 @@ export class OutboxStore {
         input.status ?? 'pending',
         Date.now(),
         input.statsEventId ?? null,
+        input.repostKey ?? null,
       );
 
     // An ignored duplicate leaves lastInsertRowid pointing at an unrelated row.
@@ -176,6 +180,16 @@ export class OutboxStore {
       .all() as DbOutboxRow[];
 
     return rows.map(mapRow);
+  }
+
+  /** Texts of this profile's recent alerts with the same normalised title. */
+  recentTextsWithKey(profileId: string, repostKey: string, since: number): string[] {
+    const rows = this.db
+      .prepare(
+        'SELECT text FROM alert_outbox WHERE profile_id = ? AND repost_key = ? AND posted_at >= ?',
+      )
+      .all(profileId, repostKey, since) as Array<{ text: string }>;
+    return rows.map((row) => row.text);
   }
 
   reviewRows(): OutboxRow[] {

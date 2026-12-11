@@ -646,7 +646,7 @@ input[type='range'] {
 
 .group-grid {
   display: grid;
-  grid-template-columns: 1fr 220px 90px;
+  grid-template-columns: minmax(0, 1fr) 200px 160px 80px;
   gap: 10px;
   align-items: end;
   margin-bottom: 10px;

@@ -43,13 +43,32 @@ describe('RuleEngine with the job vacancies template', () => {
     expect(result.score).toBeLessThan(4);
   });
 
-  it('penalises multi-vacancy list posts naming other professions', () => {
+  it('skips multi-vacancy list posts whose headline is another profession', () => {
     const result = score(
       'We are hiring:\n1. Driver\n2. Software Engineer\n3. Cashier\n4. Accountant\nApply now.',
     );
 
-    expect(result.isLikelyBlast).toBe(true);
+    expect(result.categoryHits.otherRoles).toEqual(['driver']);
     expect(result.matched).toBe(false);
+  });
+
+  it('only counts role words in the title, not in the description', () => {
+    const civilAviation =
+      'VACANCY ANNOUNCEMENT @ Civil Aviation Authority\nPOSITION: Director of Aerodromes\n' +
+      'The director will provide technical support to the board. Apply now.';
+    const itJob =
+      'VACANCY ANNOUNCEMENT @ Swiftserve\nPOSITION: IT ASSOCIATE\n' +
+      'Reports to the finance officer. Send your CV.';
+
+    expect(score(civilAviation).matched).toBe(false);
+    expect(score(itJob)).toMatchObject({ matched: true, categoryHits: { techRole: ['it associate'] } });
+    expect(score(itJob).categoryHits.otherRoles).toBeUndefined();
+  });
+
+  it('does not count skills as a job title', () => {
+    const graphicDesign =
+      'POSITION: GRAPHIC DESIGNER\nReact Systems is looking for a designer to join our team! Send your CV.';
+    expect(score(graphicDesign).matched).toBe(false);
   });
 
   it('uses the configured threshold', () => {

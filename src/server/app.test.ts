@@ -176,7 +176,7 @@ describe('API', () => {
     const { status, body } = await call('POST', '/api/profiles/from-template', { templateId: 'job-vacancies' });
     expect(status).toBe(201);
     expect(body).toMatchObject({ id: 'job-vacancies', name: 'Job vacancies' });
-    expect(body.groups).toHaveLength(7);
+    expect(body.groups).toHaveLength(8);
   });
 
   it('tests a draft profile against pasted text', async () => {

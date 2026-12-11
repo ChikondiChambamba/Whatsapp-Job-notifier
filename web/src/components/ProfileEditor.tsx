@@ -39,6 +39,7 @@ function newGroup(kind: Kind): RuleGroup {
       terms: [],
       required: false,
       maxCountedHits: 1,
+      where: 'anywhere',
     },
     kind,
   );
@@ -142,6 +143,18 @@ export function ProfileEditor({
                   </select>
                 </label>
                 <label>
+                  <span className="field-label">Look in</span>
+                  <select
+                    value={group.where}
+                    onChange={(event) =>
+                      updateGroup(index, { ...group, where: event.target.value as RuleGroup['where'] })
+                    }
+                  >
+                    <option value="anywhere">The whole message</option>
+                    <option value="title">The title only</option>
+                  </select>
+                </label>
+                <label>
                   <span className="field-label">Points</span>
                   <input
                     type="number"
@@ -163,6 +176,8 @@ export function ProfileEditor({
               <div className="spread" style={{ marginTop: 6 }}>
                 <span className="field-help" style={{ marginTop: 0 }}>
                   {KIND_TEXT[kind].help}
+                  {group.where === 'title' &&
+                    ' Only the title counts (e.g. the "POSITION:" line or the first line), so mentions in a long description are ignored.'}
                 </span>
                 <button
                   type="button"
@@ -221,6 +236,20 @@ export function ProfileEditor({
             Skip long numbered lists that mostly mention ignored words
             <span className="field-help">
               Useful for job groups where one post lists many unrelated vacancies.
+            </span>
+          </span>
+        </label>
+        <label className="check" style={{ marginTop: 10 }}>
+          <input
+            type="checkbox"
+            checked={profile.skipReposts}
+            onChange={(event) => update({ skipReposts: event.target.checked })}
+          />
+          <span>
+            Skip reposts of a post I was already alerted about
+            <span className="field-help">
+              The same post shared again in another group or channel within 7 days. Different posts with the same title
+              still come through.
             </span>
           </span>
         </label>

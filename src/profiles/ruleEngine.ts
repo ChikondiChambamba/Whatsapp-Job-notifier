@@ -1,5 +1,6 @@
 import { scoreLogger } from '../services/logger.js';
 import { parseTerm } from './terms.js';
+import { extractTitle } from './title.js';
 import type { Profile, RuleGroup } from './types.js';
 
 /** Numbered or bulleted list items at the start of a line. */
@@ -45,9 +46,13 @@ export function scoreCompiled(
   let excludedHits = 0;
   let gatePassed = !compiled.hasRequiredGroups;
 
+  let title: string | undefined;
+  const titleText = () => (title ??= extractTitle(text).title);
+
   for (const { group, patterns } of compiled.groups) {
+    const target = group.where === 'title' ? titleText() : text;
     const hits = patterns
-      .map((pattern) => text.match(pattern)?.[0])
+      .map((pattern) => target.match(pattern)?.[0])
       .filter((hit): hit is string => Boolean(hit));
     if (hits.length === 0) {
       continue;

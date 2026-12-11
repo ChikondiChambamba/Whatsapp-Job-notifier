@@ -18,6 +18,7 @@ import { startServer } from './server/server.js';
 import { bus } from './core/eventBus.js';
 import { onShellMessage, sendToShell } from './desktop/bridge.js';
 import { SecretBox } from './services/secretBox.js';
+import { upgradeTemplateProfiles } from './profiles/templates.js';
 import { env, isDesktopApp } from './config/env.js';
 
 process.on('uncaughtException', (error) => {
@@ -34,6 +35,10 @@ const settings = new SettingsStore(db, SecretBox.fromBase64(process.env.APP_SECR
 // The one-time .env import is for the original command-line setup only.
 if (!isDesktopApp) {
   importLegacyEnv(settings);
+}
+const upgradedProfiles = upgradeTemplateProfiles(settings);
+if (upgradedProfiles.length > 0) {
+  logger.info({ profiles: upgradedProfiles }, 'alerts updated to the latest Job vacancies word lists');
 }
 const encrypted = settings.encryptStoredSecrets();
 if (encrypted > 0) {

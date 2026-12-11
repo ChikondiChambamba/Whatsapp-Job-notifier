@@ -1,8 +1,11 @@
 // Word lists for the "Job vacancies" profile template (see templates.ts).
 //
-// These are the original hard-coded regular expressions rewritten as plain
-// words and phrases, so people can read and adapt them in the app. Each
-// alternation in the old patterns became its own term.
+// Version 2: role lists only look at the post's title. Job adverts mention
+// many roles and skills in their descriptions ("provide technical support",
+// "reports to the site engineer"), which made version 1 alert on unrelated
+// jobs. Skills now only add points, and other professions are checked in the
+// title, so a description mentioning a finance officer does not penalise a
+// real IT vacancy.
 
 export interface TemplateGroup {
   id: string;
@@ -10,6 +13,7 @@ export interface TemplateGroup {
   weight: number;
   required: boolean;
   maxCountedHits: number;
+  where: 'anywhere' | 'title';
   terms: string[];
 }
 
@@ -23,7 +27,23 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
     weight: 2,
     required: true,
     maxCountedHits: 1,
+    where: 'title',
     terms: [
+      'software',
+      'developer',
+      'programmer',
+      'computer science',
+      'computing',
+      'ict',
+      'information technology',
+      'information systems',
+      'digital transformation',
+      'gis',
+      'remote sensing',
+      ...combine(['it'], ['associate', 'administrator', 'coordinator', 'engineer', 'lead', 'head', 'consultant', 'trainer']),
+      'full stack developer',
+      'full stack engineer',
+      'head of it',
       'software engineer',
       'software developer',
       ...combine(
@@ -72,8 +92,9 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
     id: 'techSkill',
     label: 'Tech skills',
     weight: 1,
-    required: true,
+    required: false,
     maxCountedHits: 1,
+    where: 'anywhere',
     terms: [
       'javascript',
       'typescript',
@@ -126,7 +147,16 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
     weight: 2,
     required: true,
     maxCountedHits: 1,
+    where: 'title',
     terms: [
+      'civil engineer*',
+      'structural',
+      'quantity surveying',
+      'roads engineer',
+      'projects engineer',
+      'materials engineer',
+      'measurement engineer',
+      'infrastructure',
       'civil engineer',
       'civil engineering',
       'structural engineer',
@@ -157,8 +187,9 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
     id: 'civilSkill',
     label: 'Civil engineering skills',
     weight: 1,
-    required: true,
+    required: false,
     maxCountedHits: 1,
+    where: 'anywhere',
     terms: [
       'autocad',
       'civil 3d',
@@ -188,6 +219,7 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
     weight: 2,
     required: false,
     maxCountedHits: 1,
+    where: 'anywhere',
     terms: [
       'hiring',
       'vacancy',
@@ -209,6 +241,7 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
     weight: 1,
     required: false,
     maxCountedHits: 1,
+    where: 'anywhere',
     terms: [
       ...combine(['apply'], ['now', 'online', 'via', 'by', 'before', 'through']),
       ...combine(['send', 'send your'], ['cv', 'resume']),
@@ -221,10 +254,11 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
   },
   {
     id: 'negative',
-    label: 'Job seekers and other professions',
+    label: 'People asking for work',
     weight: -3,
     required: false,
     maxCountedHits: 3,
+    where: 'anywhere',
     terms: [
       ...combine(['i am', "i'm", 'im'], ['looking for a job', 'looking for job', 'looking for work', 'looking for a vacancy']),
       'any hiring',
@@ -233,6 +267,18 @@ export const JOB_VACANCY_GROUPS: TemplateGroup[] = [
       'can anyone help me find',
       'can somebody help me find',
       ...combine(['please help me find', 'please help me get'], ['a job', 'job', 'work']),
+    ],
+  },
+  {
+    id: 'otherRoles',
+    label: 'Other professions in the title',
+    weight: -3,
+    required: false,
+    maxCountedHits: 3,
+    where: 'title',
+    terms: [
+      // "CIVIL ENGINEER AVAILABLE": someone offering themselves, not a vacancy.
+      'available',
       'sales',
       'marketing',
       'driver',

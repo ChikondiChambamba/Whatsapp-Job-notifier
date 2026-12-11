@@ -7,6 +7,7 @@ export interface RuleGroup {
   terms: string[];
   required: boolean;
   maxCountedHits: number;
+  where: 'anywhere' | 'title';
 }
 
 export interface Profile {
@@ -17,6 +18,7 @@ export interface Profile {
   groups: RuleGroup[];
   threshold: number;
   listPostFilter: { enabled: boolean; minListItems: number; minExcludedHits: number; penalty: number };
+  skipReposts: boolean;
   alerts: { email: boolean; whatsappSelf: boolean };
   ai: { enabled: boolean; description: string };
   createdAt?: number;

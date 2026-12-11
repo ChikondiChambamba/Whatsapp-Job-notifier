@@ -92,6 +92,8 @@ Each alert has one or more **lists of words**. Each list has a name, a number of
 
 A list scores its points once, however many of its words appear (except "rules out" lists, as above).
 
+Each list also has **Look in**: **the whole message**, or **the title only**. The title is the post's `POSITION:` / `Job title:` line, or its first line with the company name removed. Job adverts mention many roles in their descriptions ("provide technical support to the board", "reports to the site engineer"), so lists of job titles work best set to **the title only**. The Job vacancies template does this.
+
 ### Writing words
 
 - Words and phrases match **whole words**, ignore capital letters, and ignore extra spaces: `software developer` matches "Senior SOFTWARE  Developer" but not "software developers".
@@ -103,7 +105,11 @@ Tips:
 
 - Put the thing itself in a "must mention" list (job titles, "room to rent", "laptop") and supporting signals in "adds points" lists ("hiring", "apply by", "per month").
 - Add a "rules out" list for common false alarms: people asking for work, other professions, "wanted" posts when you want offers.
-- Long numbered posts that list many unrelated items can be skipped with **Skip long numbered lists that mostly mention ignored words** (on by default in the Job vacancies template).
+- Long numbered posts that list many unrelated items can be skipped with **Skip long numbered lists that mostly mention ignored words**.
+
+### Reposts
+
+The same vacancy is often shared in several groups and channels. With **Skip reposts of a post I was already alerted about** (on by default), a post with the same title and mostly the same text as one this alert already caught in the last 7 days is skipped. Different posts that share a title, such as two employers each hiring a "Quantity Surveyor", still come through.
 
 ### How strict
 
@@ -391,11 +397,13 @@ One SQLite database (`data/seen_messages.db`, WAL mode), migrated with `PRAGMA u
 | 3 | `recent_messages`. |
 | 4 | AI verdict columns. |
 | 5 | WhatsApp delivery columns. |
+| 6 | `repost_key` on `alert_outbox` for repost detection. |
 
 ## Matching engine
 
 `src/profiles/ruleEngine.ts`. For each rule group, every term is tried once; the distinct matched texts are the group's hits.
 
+- Groups with `where: "title"` are matched against the post's title only (`src/profiles/title.ts`: a labelled `POSITION:`/`Job title:` line, else the first non-generic line with any trailing "@ / - / at Company" removed).
 - `score += weight × min(distinctHits, maxCountedHits)` for each group with hits (`maxCountedHits` is 1 for normal groups, 3 for exclude groups).
 - **Gate:** if any group is `required`, at least one required group must hit.
 - **List-post filter:** if enabled and the message has at least `minListItems` numbered/bulleted lines and at least `minExcludedHits` distinct hits in negative-weight groups, subtract `penalty`.
@@ -403,7 +411,9 @@ One SQLite database (`data/seen_messages.db`, WAL mode), migrated with `PRAGMA u
 
 Terms (`src/profiles/terms.ts`): plain phrases become `\b…\b` regexes with `\s+` between words and `\w*` for `*`; `/pattern/flags` terms are used as-is (stateful `g`/`y` flags are dropped). Compiled profiles are cached until `updatedAt` changes.
 
-The Job vacancies template (`jobVacancyRules.ts`) is the original hand-written ruleset rewritten as plain words. On 2,243 real logged messages it makes the same match decision as the original regular expressions for every message.
+The Job vacancies template (`jobVacancyRules.ts`), version 2, puts job titles in title-only lists, makes skills bonus points rather than a requirement, and checks other professions in the title only. On 2,693 real logged messages it alerted on 80 posts, all tech or civil-engineering vacancies, where version 1 alerted on 155, most of them unrelated. Saved profiles that are unedited copies of version 1 are upgraded automatically on startup (`upgradeTemplateProfiles`).
+
+**Reposts** (`src/profiles/reposts.ts`): a matched post is skipped when the same profile alerted in the last 7 days on a post with the same normalised title and at least 70% of its distinct words in common. On real posts, reposts scored 0.79–0.93 and different vacancies with the same title at most 0.58.
 
 ## Delivery pipeline
 

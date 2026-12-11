@@ -84,6 +84,8 @@ describe('MessagePipeline', () => {
       threshold: 2,
       groups: [{ id: 'what', label: 'What', weight: 2, terms: ['laptop'], required: true }],
       ai: { enabled: true, description: 'Cheap laptops' },
+      // Both test messages have the same text; this test is not about reposts.
+      skipReposts: false,
     });
     const run = (aiReady: boolean, messageId: string) =>
       new MessagePipeline({
@@ -99,5 +101,21 @@ describe('MessagePipeline', () => {
 
     const statuses = Object.fromEntries(outboxStore.recentRows().map((row) => [row.messageId, row.status]));
     expect(statuses).toEqual({ 'with-key': 'review', 'no-key': 'pending' });
+  });
+
+  it('skips reposts of an earlier alert but not different posts with the same title', () => {
+    const { pipeline, outboxStore } = setup();
+    const post = 'POSITION: Laptop for sale\nCore i5, 8GB RAM, barely used, charger included. Call 0999 123 456.';
+
+    pipeline.process(message({ messageId: 'original', rawText: post }));
+    pipeline.process(message({ messageId: 'forwarded', rawText: `${post}\nShared from Market group` }));
+    pipeline.process(
+      message({
+        messageId: 'different',
+        rawText: 'POSITION: Laptop for sale\nHP Elitebook with docking station, new battery. Contact Mike in Area 47.',
+      }),
+    );
+
+    expect(outboxStore.pendingRows().map((row) => row.messageId).sort()).toEqual(['different', 'original']);
   });
 });

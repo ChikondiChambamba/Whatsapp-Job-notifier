@@ -28,6 +28,11 @@ export const ruleGroupSchema = z.object({
   required: z.boolean().default(false),
   /** How many distinct hits in this group count towards the score (1 = counts once). */
   maxCountedHits: z.number().int().min(1).max(20).default(1),
+  /**
+   * 'title' looks only at the post's headline (e.g. its "POSITION:" line), so
+   * words in a long description ("provides technical support to…") do not count.
+   */
+  where: z.enum(['anywhere', 'title']).default('anywhere'),
 });
 
 export const listPostFilterSchema = z.object({
@@ -62,6 +67,8 @@ export const profileSchema = z.object({
       whatsappSelf: z.boolean().default(false),
     })
     .default({ email: true, whatsappSelf: false }),
+  /** Skip a post already alerted on for this profile, e.g. the same vacancy shared in several channels. */
+  skipReposts: z.boolean().default(true),
   /** Optional AI second opinion on keyword matches, using the user's own API key. */
   ai: z
     .object({

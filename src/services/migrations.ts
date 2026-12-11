@@ -190,6 +190,14 @@ const MIGRATIONS: Migration[] = [
       CREATE INDEX idx_alert_outbox_wa_state ON alert_outbox(wa_state);
     `);
   },
+
+  // v6: normalised post title, to recognise reposts of the same post.
+  (db) => {
+    db.exec(`
+      ALTER TABLE alert_outbox ADD COLUMN repost_key TEXT;
+      CREATE INDEX idx_alert_outbox_repost ON alert_outbox(profile_id, repost_key, posted_at);
+    `);
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
